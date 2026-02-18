@@ -20,18 +20,28 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     final config = OkHiAppConfiguration(
-      branchId: "", // your branch ID
-      clientKey: "", // your client key
-      env: OkHiEnv.sandbox,
-      notification: OkHiAndroidNotification(
-        title: "Verification in progress",
-        text: "Verifying your address",
-        channelId: "okhi",
-        channelName: "OkHi",
-        channelDescription: "Verification alerts",
-      ),
+      branchId: "<my_branch_id>",
+      clientKey: "<my_client_key_id>",
+      env: OkHiEnv.prod,
     );
-    OkHi.initialize(config);
+    final locationManagerConfig = OkHiLocationManagerConfiguration(
+      color: "#029e52",
+      appName: "OkHi Flutter Demo",
+      logoUrl:
+          "https://okhi.com/wp-content/uploads/2020/06/cropped-okhi-favicon-192x192.png",
+      withAppBar: true,
+      withCreateMode: true,
+      withHomeAddressType: true,
+      withWorkAddressType: true,
+      withStreetView: true,
+    );
+
+    final user = _createOkHiUser();
+    OkHi.login(config, user, locationManagerConfig).then((result) {
+          // result is true if successful
+    }).onError((error, stackTrace) {
+      appDebugPrint("OkHi initialization error occured");
+    });
   }
 
   @override
@@ -47,55 +57,29 @@ class _MyAppState extends State<MyApp> {
   }
 
   _renderBody() {
-    if (!_launch) {
-      return Center(
-        child: ElevatedButton(
-          onPressed: () {
-            setState(() {
-              _launch = true;
-            });
-          },
-          child: const Text('Verify an address'),
-        ),
+    return FullButton(
+        title: "Start physical address verification",
+        onPressed: () {
+          OkHi.startPhysicalAddressVerification(
+            onSuccess: (okhiUser, okhiLocation) {
+              // An OkHiUser and OkHiLocation objects will be returned on success
+              print("started verification for address:${okhiLocation.id} and user: ${okhiUser.firstName}");
+            },
+            onError: (error) {
+              // handle OkHiException error
+            },
+          );
+        },
       );
-    }
-    return OkHiLocationManager(
-      user: _createOkHiUser(),
-      onCloseRequest: _handleOnClose,
-      onError: _handleOnError,
-      onSucess: _handleOnSuccess,
-      configuration: OkHiLocationManagerConfiguration(
-        usageTypes: [UsageType.physicalVerification],
-      ),
-    );
   }
 
   OkHiUser _createOkHiUser() {
     return OkHiUser(
-      phone: "+2547..",
+      phone: "+25471...",
       firstName: "John",
       lastName: "Doe",
       appUserId: "abcd1234",
       email: "john@okhi.co",
     );
-  }
-
-  _handleOnSuccess(OkHiLocationManagerResponse response) async {
-    setState(() {
-      _launch = false;
-    });
-    final String locationId = await response.startVerification(null);
-    print("started verification for $locationId");
-  }
-
-  _handleOnError(OkHiException exception) {
-    print(exception.code);
-    print(exception.message);
-  }
-
-  _handleOnClose() {
-    setState(() {
-      _launch = false;
-    });
   }
 }
